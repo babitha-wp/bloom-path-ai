@@ -1,6 +1,6 @@
 // app/api/chat/route.js
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { addChatMessage } from "@/lib/db";
 
 export async function POST(request) {
   try {
@@ -33,18 +33,9 @@ export async function POST(request) {
       responseText = "I'm here to support you! You can ask me about study schedules, speech and communication activities, concentration techniques, or posture tips. What specific area of learning support can I assist you with today?";
     }
 
-    const aiMessage = {
-      sender: "ai",
-      text: responseText,
-      timestamp: new Date().toISOString()
-    };
-
-    // Store in global memory (limit history to last 20 messages to prevent memory leak)
-    db.chats.push({ sender: "user", text: message, timestamp: new Date().toISOString() });
-    db.chats.push(aiMessage);
-    if (db.chats.length > 25) {
-      db.chats = [db.chats[0], ...db.chats.slice(-20)];
-    }
+    // Store in database
+    await addChatMessage("user", message);
+    await addChatMessage("ai", responseText);
 
     return NextResponse.json({ reply: responseText });
   } catch (error) {

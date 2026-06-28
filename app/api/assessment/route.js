@@ -1,9 +1,10 @@
 // app/api/assessment/route.js
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getAssessments, addAssessment, getProgress, updateProgress } from "@/lib/db";
 
 export async function GET() {
-  return NextResponse.json({ assessments: db.assessments });
+  const assessments = await getAssessments();
+  return NextResponse.json({ assessments });
 }
 
 export async function POST(request) {
@@ -61,27 +62,34 @@ export async function POST(request) {
       categories
     };
 
-    db.assessments.push(newAssessment);
+    const assessments = await getAssessments();
+    const progress = await getProgress();
+
+    await addAssessment(newAssessment);
 
     // Update progress weekly scores - keep the last 5
-    db.progress.weeklyScores.push(percentage);
-    if (db.progress.weeklyScores.length > 5) {
-      db.progress.weeklyScores.shift();
+    const updatedWeeklyScores = [...progress.weeklyScores, percentage];
+    if (updatedWeeklyScores.length > 5) {
+      updatedWeeklyScores.shift();
     }
 
     // Add milestone
-    const assessNumber = db.assessments.length;
-    db.progress.milestones.unshift({
-      title: `Assessment #${assessNumber} Completed`,
-      date: new Date().toISOString().split("T")[0],
-      status: "completed"
-    });
+    const assessNumber = assessments.length + 1;
+    const updatedMilestones = [
+      {
+        title: `Assessment #${assessNumber} Completed`,
+        date: new Date().toISOString().split("T")[0],
+        status: "completed"
+      },
+      ...progress.milestones
+    ];
 
     // Check for new badges
+    const updatedBadges = [...progress.badges];
     if (assessNumber === 3) {
-      const hasConsistencyBadge = db.progress.badges.some(b => b.id === "badge-consistency");
+      const hasConsistencyBadge = updatedBadges.some(b => b.id === "badge-consistency");
       if (!hasConsistencyBadge) {
-        db.progress.badges.push({
+        updatedBadges.push({
           id: "badge-consistency",
           name: "Consistent Learner",
           desc: "Completed 3 full learning assessments",
@@ -90,6 +98,12 @@ export async function POST(request) {
         });
       }
     }
+
+    await updateProgress("user-1", {
+      weeklyScores: updatedWeeklyScores,
+      badges: updatedBadges,
+      milestones: updatedMilestones
+    });
 
     return NextResponse.json({ success: true, assessment: newAssessment });
   } catch (error) {

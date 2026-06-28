@@ -1,10 +1,11 @@
 // app/api/progress/route.js
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { getAssessments, getProgress } from "@/lib/db";
 
 export async function GET() {
   try {
-    const assessments = db.assessments;
+    const assessments = await getAssessments();
+    const progress = await getProgress();
     let latestPercentage = 0;
     let latestScore = 0;
     let lowestCategory = "None";
@@ -33,10 +34,10 @@ export async function GET() {
     }
 
     const progressSummary = {
-      userId: db.progress.userId,
-      weeklyScores: db.progress.weeklyScores,
-      badges: db.progress.badges,
-      milestones: db.progress.milestones,
+      userId: progress.userId,
+      weeklyScores: progress.weeklyScores,
+      badges: progress.badges,
+      milestones: progress.milestones,
       stats: {
         totalAssessments: assessments.length,
         latestPercentage,
